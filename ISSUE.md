@@ -1,0 +1,64 @@
+<!-- Draft of an issue for https://github.com/emilk/egui.
+Title: Wayland: a logic-only pass in a visible window turns off the IME and drops the composition -->
+
+**Describe the bug**
+
+On Wayland, when no frame callback arrives for 250 ms (`MISSED_REDRAW_TIMEOUT`), eframe runs a `PassMode::LogicOnly`
+pass, although the window is visible and has the keyboard focus. The `PlatformOutput` of that pass is empty, so
+egui-winit calls `set_ime_allowed(false)` and sets the default cursor icon. The next full pass turns the IME on again.
+
+An active IME composition is lost, and the mouse pointer flickers between an arrow and a text cursor.
+
+This has the same root as #9308 (Windows, while resizing), but it needs no resizing, and #9319 does not fix it:
+that change is only in the Windows branch of `handle_event_result`.
+
+**Cause**
+
+1. `check_redraw_requests` finds the redraw overdue and calls `run_ui_and_paint(.., PassMode::LogicOnly)` (since #8631).
+2. `Context::run_logic` returns the output of a viewport in which no ui ran: `ime: None`, `cursor_icon: Default`.
+3. `run_ui_and_paint` passes it to `handle_platform_output_with_event_loop` like the output of a full pass.
+
+**To Reproduce**
+
+Minimal app and an automatic check: https://github.com/ucoka/eframe-wayland-ime-repro
+
+`./headless.sh` runs one focused `TextEdit` with continuous repaints in a headless GNOME Shell, and counts
+`zwp_text_input_v3.disable()`. In 10 seconds the IME was turned off 30 and 32 times (2 runs).
+
+From the `WAYLAND_DEBUG` log (excerpt). The logic-only pass comes 250 ms after the last commit:
+
+```
+[1515484.772]  -> wl_surface#19.commit()
+[1515735.066]  -> zwp_text_input_v3#133.disable()
+[1515735.090]  -> zwp_text_input_v3#133.commit()
+[1515737.089] wl_callback#144.done(86833675)
+[repro] 3.477 s: logic-only pass, 251 ms after the last ui
+[1515737.204]  -> zwp_text_input_v3#133.enable()
+```
+
+With a real IME (Fcitx5 with Mozc) in the same kind of session, but with a larger eframe app, the composition
+disappeared: the preedit (one kana) was followed by `disable()` and an empty preedit, and the text field was empty again.
+
+**Expected behavior**
+
+A pass that runs no ui should not change the IME state or the cursor icon.
+
+**Suggested fix**
+
+For a logic-only pass, leave the IME and the cursor as they are, and handle only the rest of its `PlatformOutput`
+(commands and so on). That would also cover #9308.
+
+Workaround in an app: remember `ime` and `cursor_icon` in `App::output_hook`, set them again in `App::logic`, and clear
+them at the start of `App::ui`. With it, the IME was never turned off (2 runs, with 4 logic-only passes each).
+
+**Desktop:**
+ - OS: Ubuntu 26.04.1, GNOME Shell 50.1, Wayland
+ - eframe/egui/egui-winit 0.38.1, winit 0.30.13, wgpu renderer
+
+**Additional context**
+
+- The measurements are from a headless GNOME Shell, which withholds frame callbacks often. I first noticed the same
+  symptoms on a normal desktop, but have no protocol log from there.
+- I have not run `main`, but `run_logic` and the `!show_ui` branch in `wgpu_integration.rs` looked the same there on
+  2026-12-31.
+- I only tested wgpu. The `!show_ui` branch in `glow_integration.rs` looks the same.
