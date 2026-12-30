@@ -10,14 +10,14 @@ Goal: the bug is reported to emilk/egui with a public, minimal reproduction, and
 - [x] Search upstream for existing reports
 - [x] Draft of the report (`ISSUE.md`)
 - [x] Public repository
+- [x] License: MIT OR Apache-2.0
+- [x] Confirmed by hand on a normal desktop, with and without the workaround
+- [x] Checked #9308 and #9319 for news (2026-12-31), and finished the text of `ISSUE.md`
 
 ## Next, in this order
 
-1. [ ] Confirm on a normal desktop: `cargo run --release`, compose text, look for `[repro]` lines (needs the user)
-2. [ ] Choose a license (the user decides)
-3. [ ] Look at #9308 and #9319 for news, and finish the text of `ISSUE.md`
-4. [ ] Post the issue after the user has approved the text
-5. [ ] Follow the answers. When a fixed release is out, check it with `headless.sh` and note it in `README.md`
+1. [ ] Post the issue after the user has approved the text
+2. [ ] Follow the answers. When a fixed release is out, check it with `headless.sh` and note it in `README.md`
 
 ## Optional
 

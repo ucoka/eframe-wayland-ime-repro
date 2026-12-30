@@ -6,12 +6,14 @@ Updated: 2026-12-31
 
 - The reproduction works. Numbers are in `README.md`: switched off 30 and 32 times in 10 s, 0 with the workaround.
 - Public repository: https://github.com/ucoka/eframe-wayland-ime-repro
-- `ISSUE.md` is a draft with that URL. Nothing has been posted upstream.
+- License: MIT OR Apache-2.0.
+- Confirmed by the user by hand on a normal GNOME desktop: the bug shows by default, and not with `--workaround`.
+  `[repro]` lines go on with the workaround, as expected. Number of tries and protocol log: not recorded.
+- `ISSUE.md` is complete, with that URL and this result. Nothing has been posted upstream.
 
 ## Waiting for the user
 
-- Does composing text on the normal desktop show the bug here, and not with `--workaround`?
-- License (there is none yet)
+- Approval of the text of `ISSUE.md`, then of posting it
 
 ## Findings
 

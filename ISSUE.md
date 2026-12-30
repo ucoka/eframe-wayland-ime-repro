@@ -57,8 +57,9 @@ them at the start of `App::ui`. With it, the IME was never turned off (2 runs, w
 
 **Additional context**
 
-- The measurements are from a headless GNOME Shell, which withholds frame callbacks often. I first noticed the same
-  symptoms on a normal desktop, but have no protocol log from there.
+- It also happens on a normal GNOME Wayland desktop, with Fcitx5 and Mozc: composing text in the minimal app by hand
+  showed the bug. With `--workaround` it did not, although the logic-only passes went on.
+- The counts and the protocol log are from the headless GNOME Shell. I have no protocol log from the normal desktop.
 - I have not run `main`, but `run_logic` and the `!show_ui` branch in `wgpu_integration.rs` looked the same there on
   2026-12-31.
 - I only tested wgpu. The `!show_ui` branch in `glow_integration.rs` looks the same.

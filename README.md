@@ -42,7 +42,15 @@ In a Wayland session, compose some text with an input method and wait. A line `[
 terminal tells that it happened. It depends on when the compositor withholds frame callbacks, so it may not happen on
 every system.
 
+Tried by hand on a normal GNOME desktop with Fcitx5 and Mozc: the bug showed by default, and not with `--workaround`.
+The `[repro]` lines appear in both cases, because the workaround does not prevent the logic-only passes. It only keeps
+the input method on during them.
+
 ## Workaround
 
 With `--workaround`, the app remembers `ime` and `cursor_icon` in `App::output_hook`, sets them again in `App::logic`,
 and clears them at the start of `App::ui`. It uses only the public API.
+
+## License
+
+[MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
