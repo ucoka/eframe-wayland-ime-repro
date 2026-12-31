@@ -13,6 +13,7 @@ Goal: the bug is reported to emilk/egui with a public, minimal reproduction, and
 - [x] License: MIT OR Apache-2.0
 - [x] Confirmed by hand on a normal desktop, with and without the workaround
 - [x] Checked #9308 and #9319 for news (2026-12-31), and finished the text of `ISSUE.md`
+- [x] Background with sequence diagrams in `ISSUE.md`, and a check of 0.36.2, 0.37.0 and the suggested fix
 
 ## Next, in this order
 

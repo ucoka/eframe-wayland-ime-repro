@@ -12,6 +12,91 @@ An active IME composition is lost, and the mouse pointer flickers between an arr
 This has the same root as #9308 (Windows, while resizing), but it needs no resizing, and #9319 does not fix it:
 that change is only in the Windows branch of `handle_event_result`.
 
+**Background**
+
+On Wayland, a window paints when the compositor asks for it with a *frame callback*. A compositor may send none, for
+example because it thinks the window is hidden, and it does not tell the app. In time order:
+
+*1. Up to 0.36.2: eframe waits.* Without a frame callback nothing runs, so the IME stays on. The drawback: `App::logic`
+also stops while a window is hidden (#5136).
+
+```mermaid
+sequenceDiagram
+    participant C as Compositor
+    participant E as eframe
+    participant A as App
+    participant W as egui-winit
+    participant I as IME
+    C->>E: frame callback
+    E->>A: logic + ui
+    A-->>E: output: text field has the focus
+    E->>W: ime = Some
+    W->>I: enable
+    Note over I: the user composes text
+    Note over C,E: no frame callback: eframe waits
+    Note over I: composition is kept
+    C->>E: frame callback
+    E->>A: logic + ui
+```
+
+*2. Since 0.37.0 (#8631): eframe stops waiting after 250 ms* and runs `App::logic` alone, so that hidden windows keep
+working. But "no ui ran" looks the same to egui-winit as "no text field has the focus". This is the bug.
+
+```mermaid
+sequenceDiagram
+    participant C as Compositor
+    participant E as eframe
+    participant A as App
+    participant W as egui-winit
+    participant I as IME
+    Note over I: the user composes text
+    Note over C,E: no frame callback for 250 ms (new timeout)
+    E->>A: logic only
+    A-->>E: empty output, because no ui ran
+    E->>W: ime = None
+    W->>I: disable
+    Note over I: composition is lost
+    C->>E: frame callback
+    E->>A: logic + ui
+    A-->>E: output: text field has the focus
+    E->>W: ime = Some
+    W->>I: enable, but the text is gone
+```
+
+*3. With the fix suggested below:* `App::logic` still runs after 250 ms, so #8631 keeps its effect, but the IME and the
+cursor are left alone.
+
+```mermaid
+sequenceDiagram
+    participant C as Compositor
+    participant E as eframe
+    participant A as App
+    participant W as egui-winit
+    participant I as IME
+    Note over I: the user composes text
+    Note over C,E: no frame callback for 250 ms
+    E->>A: logic only
+    A-->>E: empty output, because no ui ran
+    E->>W: commands only, no IME or cursor change
+    Note over I: composition is kept
+    C->>E: frame callback
+    E->>A: logic + ui
+    A-->>E: output: text field has the focus
+    E->>W: ime = Some (no change)
+```
+
+The same check (see "To Reproduce") with each version, 2 runs of 10 s each:
+
+| eframe | IME turned off | logic-only passes |
+|---|---|---|
+| 0.36.2 | 0, 0 | 0, 0 |
+| 0.37.0 | 36, 35 | 38, 37 |
+| 0.38.1 | 30, 32 | 32, 34 |
+| 0.38.1 with the suggested fix | 0, 0 | 4, 4 |
+
+The compositor withheld frame callbacks in all of them. The last two columns differ together because, in the log, frames
+resume shortly after the IME is switched off, and the next gap then starts sooner.
+
 **Cause**
 
 1. `check_redraw_requests` finds the redraw overdue and calls `run_ui_and_paint(.., PassMode::LogicOnly)` (since #8631).
@@ -46,7 +131,8 @@ A pass that runs no ui should not change the IME state or the cursor icon.
 **Suggested fix**
 
 For a logic-only pass, leave the IME and the cursor as they are, and handle only the rest of its `PlatformOutput`
-(commands and so on). That would also cover #9308.
+(commands and so on). That should also cover #9308 (not tested). I tried this locally in the wgpu backend, see the table
+above, and can open a pull request.
 
 Workaround in an app: remember `ime` and `cursor_icon` in `App::output_hook`, set them again in `App::logic`, and clear
 them at the start of `App::ui`. With it, the IME was never turned off (2 runs, with 4 logic-only passes each).
